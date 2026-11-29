@@ -466,8 +466,8 @@ export default function SampleLandingPage() {
     }
     const lines = desc.split("\n").map((l) => l.trim()).filter(Boolean);
     const text = lines.length > 0 ? lines[0] : desc;
-    if (text.length > 150) {
-      return text.slice(0, 150) + "...";
+    if (text.length > 260) {
+      return text.slice(0, 260) + "...";
     }
     return text;
   };
@@ -586,7 +586,7 @@ export default function SampleLandingPage() {
 
   return (
     /* The page background is white (bg-white text-black), matching the real landing page! */
-    <div className="min-h-screen bg-white text-black font-inter selection:bg-[#C7913E] selection:text-white overflow-x-hidden">
+    <div className="min-h-screen bg-white text-black font-sans selection:bg-[#C7913E] selection:text-white overflow-x-hidden">
       {/* Hero Section - Exactly identical to real landing page */}
       <section className="relative h-screen overflow-hidden">
         <Navbar />
@@ -624,19 +624,29 @@ export default function SampleLandingPage() {
           Right: Panoramic Event Cover / Production Showcase (48%)
          ========================================================================= */}
       <section className="w-full bg-white relative overflow-hidden">
+        <div className="container mx-auto px-4 pt-10 pb-6 md:pt-14 md:pb-8 text-center">
+          <div className="flex items-center justify-center gap-4">
+            <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
+            <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
+              WHAT&apos;S HAPPENING
+            </h2>
+            <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
+          </div>
+        </div>
+
         <div className="w-full bg-white overflow-hidden">
-          <div className="flex flex-col lg:flex-row min-h-[300px] lg:h-[350px] xl:h-[370px] w-full">
+          <div className="flex flex-col lg:flex-row min-h-[320px] lg:h-[430px] xl:h-[470px] 2xl:h-[500px] w-full">
             
             {/* Left Panel (~52%): Event Details */}
-            <div className="w-full lg:w-[52%] bg-[#FDFCF9] p-6 sm:p-8 lg:p-9 xl:p-12 flex flex-col justify-between relative">
+            <div className="w-full lg:w-[52%] bg-[#FDFCF9] p-6 sm:p-8 lg:p-10 xl:p-14 flex flex-col justify-between relative">
               <div>
                 {/* Header row: gold indicator notch + eyebrow + pagination */}
-                <div className="flex items-center justify-between gap-3 mb-3.5">
+                <div className="flex items-center justify-between gap-3 mb-4 xl:mb-5">
                   <div className="flex items-center gap-2.5">
                     {/* Golden accent bar & dot indicator matching reference design */}
-                    <span className="w-5 sm:w-6 h-[2px] bg-[#C7913E]" />
-                    <span className="w-2 h-2 rounded-full bg-[#8C5D25] shadow-[0_0_8px_rgba(199,145,62,0.6)]" />
-                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.25em] text-[#8C5D25]">
+                    <span className="w-6 sm:w-7 h-[2px] bg-[#C7913E]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#8C5D25] shadow-[0_0_8px_rgba(199,145,62,0.6)]" />
+                    <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-[#8C5D25]">
                       UPCOMING EVENT
                     </span>
                   </div>
@@ -652,7 +662,7 @@ export default function SampleLandingPage() {
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </button>
-                      <span className="text-[10px] text-gray-700 font-mono font-semibold tracking-wider">
+                      <span className="text-[10px] text-gray-700 font-semibold tracking-wider">
                         {String(activeEventIndex + 1).padStart(2, "0")} / {String(upcomingEvents.length).padStart(2, "0")}
                       </span>
                       <button
@@ -667,23 +677,23 @@ export default function SampleLandingPage() {
                   )}
                 </div>
 
-                {/* Event Title in Serif Playfair */}
-                <h2 className="font-playfair text-2xl sm:text-3xl lg:text-[26px] xl:text-[30px] font-bold tracking-tight text-black uppercase leading-snug mb-3">
+                {/* Event Title */}
+                <h2 className="text-2xl sm:text-3xl lg:text-[32px] xl:text-[38px] 2xl:text-[42px] font-bold tracking-tight text-black uppercase leading-tight mb-4 xl:mb-5">
                   {eventName}
                 </h2>
 
                 {/* Date and Location */}
-                <div className="mb-3.5">
-                  <p className="text-xs sm:text-[13px] font-bold uppercase tracking-[0.16em] text-[#8C5D25] mb-0.5">
+                <div className="mb-4 xl:mb-5">
+                  <p className="text-xs sm:text-sm md:text-base font-bold uppercase tracking-[0.16em] text-[#8C5D25] mb-1">
                     {eventDate}
                   </p>
-                  <p className="text-xs sm:text-[13px] font-bold uppercase tracking-[0.16em] text-black">
+                  <p className="text-xs sm:text-sm md:text-base font-bold uppercase tracking-[0.16em] text-black">
                     {eventLocation}
                   </p>
                 </div>
 
                 {/* Description */}
-                <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed max-w-lg line-clamp-2 font-normal mb-5">
+                <p className="text-sm sm:text-base text-gray-600 leading-relaxed max-w-xl line-clamp-3 sm:line-clamp-4 font-normal mb-6 xl:mb-8">
                   {eventDescription}
                 </p>
               </div>
@@ -692,10 +702,10 @@ export default function SampleLandingPage() {
               <div>
                 <Link
                   to={eventLink}
-                  className="grad-bg text-white font-bold text-xs uppercase tracking-[0.18em] px-7 py-3.5 shadow-[0_4px_14px_rgba(140,93,37,0.25)] hover:shadow-[0_6px_20px_rgba(140,93,37,0.35)] hover:-translate-y-0.5 transition-all duration-300 inline-flex items-center gap-2 group w-fit"
+                  className="grad-bg text-white font-bold text-xs sm:text-sm uppercase tracking-[0.18em] px-8 py-4 shadow-[0_4px_14px_rgba(140,93,37,0.25)] hover:shadow-[0_6px_20px_rgba(140,93,37,0.35)] hover:-translate-y-0.5 transition-all duration-300 inline-flex items-center gap-2 group w-fit"
                 >
                   <span>VIEW EVENT DETAILS</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 transition-transform group-hover:translate-x-1" />
                 </Link>
               </div>
             </div>
@@ -705,7 +715,7 @@ export default function SampleLandingPage() {
               <img
                 src={eventCover}
                 alt={eventName}
-                className="w-full h-full object-cover object-top sm:object-center transition-transform duration-700 group-hover:scale-105"
+                className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                 loading="eager"
                 decoding="async"
                 fetchPriority="high"
@@ -717,7 +727,7 @@ export default function SampleLandingPage() {
                 <span className="text-[10px] font-bold uppercase tracking-widest text-[#8C5D25] bg-white/95 backdrop-blur-xs px-2.5 py-1 border border-[#d2ab59]/60 rounded-xs shadow-xs">
                   OFFICIAL PRODUCTION
                 </span>
-                <span className="text-[10px] text-white/90 drop-shadow-sm tracking-wider uppercase font-mono font-semibold">
+                <span className="text-[10px] text-white/90 drop-shadow-sm tracking-wider uppercase font-semibold">
                   GLOBAL SHOWCASE
                 </span>
               </div>
@@ -731,12 +741,12 @@ export default function SampleLandingPage() {
           SECTION 3: BUSINESS OPPORTUNITIES
           White background matching the real landing page.
          ========================================================================= */}
-      <section className="w-full bg-[#fafafa] py-16 lg:py-24 border-b border-gray-200">
+      <section className="w-full bg-[#fafafa] pt-16 pb-8 lg:pt-24 lg:pb-12 border-b border-gray-200">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           {/* Section Heading with subtle ornamental lines */}
           <div className="flex items-center justify-center gap-4 mb-3">
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
-            <h2 className="font-playfair text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
+            <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
               EXPLORE BUSINESS OPPORTUNITIES
             </h2>
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
@@ -769,7 +779,7 @@ export default function SampleLandingPage() {
                 {/* Content */}
                 <div className="p-5 flex flex-col flex-1 justify-between bg-white">
                   <div>
-                    <h3 className="font-playfair text-lg font-bold uppercase tracking-wider text-black mb-2 group-hover:text-[#8C5D25] transition-colors">
+                    <h3 className="text-lg font-bold uppercase tracking-wider text-black mb-2 group-hover:text-[#8C5D25] transition-colors">
                       {cat.title}
                     </h3>
                     <p className="text-xs text-gray-600 leading-relaxed mb-5">
@@ -795,7 +805,7 @@ export default function SampleLandingPage() {
           SECTION 4: FEATURES STRIP
           Horizontal features strip with clean icons on white background.
          ========================================================================= */}
-      <section className="w-full bg-white border-b border-gray-200 py-12 lg:py-16">
+      <section className="w-full bg-white border-b border-gray-200 pt-6 pb-12 lg:pt-8 lg:pb-16">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           {/* 6 Horizontal Differentiator Items */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 sm:gap-8">
@@ -842,7 +852,7 @@ export default function SampleLandingPage() {
                   GLOBAL RUNWAYS
                 </span>
               </div>
-              <h2 className="font-playfair text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-black uppercase">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-black uppercase">
                 FEATURED PRODUCTIONS
               </h2>
             </div>
@@ -881,7 +891,7 @@ export default function SampleLandingPage() {
                     <span className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#d2ab59] font-bold mb-1.5">
                       {item.subtitle}
                     </span>
-                    <h3 className="font-playfair text-base sm:text-lg md:text-xl font-bold uppercase text-white leading-snug group-hover:text-[#d2ab59] transition-colors">
+                    <h3 className="text-base sm:text-lg md:text-xl font-bold uppercase text-white leading-snug group-hover:text-[#d2ab59] transition-colors">
                       {item.title}
                     </h3>
                   </div>
@@ -898,46 +908,33 @@ export default function SampleLandingPage() {
 
       {/* =========================================================================
           SECTION 6: FINAL CALL TO ACTION
-          Closing section with fashion imagery and conversion buttons in
-          website's signature light gold luxury theme.
+          Closing section styled as per the RSVP section in the landing page
          ========================================================================= */}
-      <section className="w-full py-16 lg:py-24 bg-gradient-to-br from-[#FCFAF6] via-[#F8F3EA] to-[#F4EBDC] text-black">
-        <div className="w-full px-6 sm:px-10 lg:px-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            
-            {/* Left Column: Fashion Image */}
-            <div className="lg:col-span-5 flex justify-center">
-              <div className="relative w-full max-w-[500px] rounded-xs overflow-hidden border-2 border-[#C7913E]/50 shadow-xl group">
-                <img
-                  src={runwayImg}
-                  alt="Build Your Business with MWINTL"
-                  className="w-full h-[460px] sm:h-[500px] lg:h-[540px] object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                <div className="absolute bottom-5 left-5 right-5 text-center">
-                  <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#d2ab59] block mb-1.5">
-                    MODA WEEK INTERNATIONAL
-                  </span>
-                  <span className="font-playfair text-lg sm:text-xl text-white font-medium">
-                    Global Runway & Business Platform
-                  </span>
-                </div>
-              </div>
-            </div>
+      <section className="flex flex-col md:flex-row py-10 bg-white">
+        {/* Left side */}
+        <div className="md:w-1/2">
+          <img
+            src={runwayImg}
+            alt="Build Your Business with MWINTL"
+            className="w-full h-full min-h-[400px] object-cover object-top"
+          />
+        </div>
 
-            {/* Right Column: Headline, Message, CTAs */}
-            <div className="lg:col-span-7 flex flex-col justify-center text-left">
-              <span className="text-xs uppercase tracking-[0.25em] text-[#8C5D25] font-bold block mb-3">
+        {/* Right side */}
+        <div className="md:w-1/2 py-12 md:py-20 grad-bg text-white">
+          <div className="flex items-center justify-center h-full px-6 sm:px-10 md:px-12">
+            <div className="text-center md:text-left">
+              <span className="text-xs uppercase tracking-[0.25em] text-white/90 font-bold block mb-3">
                 ELEVATE YOUR FASHION PRESENCE
               </span>
 
-              <h2 className="font-playfair text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-black mb-5 leading-tight">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 leading-tight uppercase">
                 BUILD YOUR BUSINESS
                 <br />
-                <span className="grad-text">WITH MWINTL</span>
+                WITH MWINTL
               </h2>
 
-              <p className="text-sm sm:text-base text-gray-700 leading-relaxed max-w-xl mb-8">
+              <p className="mb-8 text-sm sm:text-base text-white/90 leading-relaxed max-w-xl">
                 Join an international fashion platform creating opportunities,
                 strategic connections, and global impact across premier
                 commercial and cultural markets.
@@ -947,22 +944,21 @@ export default function SampleLandingPage() {
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
                 <Link
                   to="/registration"
-                  className="grad-bg inline-flex items-center justify-center px-8 py-4 text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-white shadow-[0_8px_20px_rgba(199,145,62,0.35)] transition-all duration-300 hover:shadow-[0_12px_28px_rgba(199,145,62,0.5)] hover:-translate-y-0.5 group"
+                  className="bg-white text-black px-8 py-3.5 rounded hover:bg-gray-100 transition-colors font-semibold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2"
                 >
-                  APPLY NOW
-                  <ArrowRight className="ml-2.5 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <span>APPLY NOW</span>
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
 
                 <Link
                   to="/contact"
-                  className="inline-flex items-center justify-center border-2 border-[#8C5D25] bg-white px-8 py-4 text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#8C5D25] shadow-xs transition-all duration-300 hover:bg-[#fff8eb] hover:-translate-y-0.5 group"
+                  className="border-2 border-white text-white px-8 py-3.5 rounded hover:bg-white hover:text-black transition-colors font-semibold text-xs sm:text-sm tracking-wider inline-flex items-center justify-center gap-2"
                 >
-                  INQUIRE ABOUT PARTNERSHIPS
-                  <ArrowRight className="ml-2.5 h-4 w-4 transition-transform group-hover:translate-x-1 text-[#8C5D25]" />
+                  <span>INQUIRE ABOUT PARTNERSHIPS</span>
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
-
           </div>
         </div>
       </section>

@@ -212,11 +212,11 @@ const Navbar = () => {
               )
             ))}
             <a
-              href="https://selectvoyage.net/"
+              href="https://book.passkey.com/event/51379590/owner/1322/home?utm_campaign=302175036"
               onMouseEnter={() => setActiveDropdown(null)}
               className="text-sm font-bold tracking-[0.2em] uppercase text-[#C7913E] hover:text-white transition-colors"
             >
-              Travel
+              Hotel Reservation
             </a>
           </div>
 
@@ -380,7 +380,7 @@ const Navbar = () => {
 
                 <div className="space-y-4">
                   <h3 className="text-xs font-bold tracking-[0.2em] uppercase border-b border-gray-200 pb-2 mb-4 text-gray-400">
-                    Travel
+                    Hotel Reservation
                   </h3>
                   <motion.div
                     custom={11}
@@ -389,11 +389,11 @@ const Navbar = () => {
                     animate="open"
                   >
                     <a
-                      href="https://selectvoyage.net/"
+                      href="https://book.passkey.com/event/51379590/owner/1322/home?utm_campaign=302175036"
                       onClick={() => setIsMenuOpen(false)}
                       className="block text-2xl font-serif text-black hover:text-[#C7913E] transition-colors"
                     >
-                      Travel
+                      Hotel Reservation
                     </a>
                   </motion.div>
                 </div>

@@ -852,16 +852,26 @@ export default function EventTicketDetails() {
                                         />
                                         <div className="absolute -inset-4 border border-[#C7913E]/30 z-0 pointer-events-none"></div>
                                     </div>
-                                    {hasTicketOptions && (
-                                        <div className="mt-10 flex justify-center">
+                                    <div className="mt-10 flex items-center justify-between gap-4">
+                                        {hasTicketOptions ? (
                                             <Link
                                                 to={ticketPageHref}
-                                                className="grad-bg inline-flex items-center justify-center rounded-lg px-8 py-3 text-sm font-bold uppercase tracking-widest text-white shadow-lg transition-colors duration-200"
+                                                className="grad-bg inline-flex items-center justify-center rounded-lg px-4 sm:px-8 py-3 text-xs sm:text-sm font-bold uppercase tracking-widest text-white shadow-lg transition-colors duration-200 text-center"
                                             >
                                                 Buy Tickets
                                             </Link>
-                                        </div>
-                                    )}
+                                        ) : (
+                                            <div />
+                                        )}
+                                        <a
+                                            href="https://book.passkey.com/event/51379590/owner/1322/home?utm_campaign=302175036"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="grad-bg inline-flex items-center justify-center rounded-lg px-4 sm:px-8 py-3 text-xs sm:text-sm font-bold uppercase tracking-widest text-white shadow-lg transition-colors duration-200 text-center"
+                                        >
+                                            Hotel Reservation
+                                        </a>
+                                    </div>
                                 </div>
                             )}
                         </div>
