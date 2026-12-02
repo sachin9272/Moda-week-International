@@ -10,6 +10,8 @@ import {
   TrendingUp,
   Users,
   Award,
+  GraduationCap,
+  Sprout,
   ChevronRight,
   ChevronLeft,
   ExternalLink,
@@ -186,6 +188,7 @@ const CACHE_KEYS = {
   UPCOMING: "mw_sample_landing_upcoming_events",
   FEATURED: "mw_sample_landing_featured_productions",
   SLIDES: "mw_sample_landing_slides",
+  PARTNERS: "mw_sample_landing_partners",
 };
 
 const getInitialStorage = (key, fallback) => {
@@ -311,6 +314,9 @@ export default function SampleLandingPage() {
   const [slides, setSlides] = useState(() =>
     getInitialStorage(CACHE_KEYS.SLIDES, LIVE_DEFAULT_SLIDES)
   );
+  const [partners, setPartners] = useState(() =>
+    getInitialStorage(CACHE_KEYS.PARTNERS, [])
+  );
 
   const getVideoSrc = (url) => {
     if (!url) return "";
@@ -413,6 +419,20 @@ export default function SampleLandingPage() {
         }
       } catch (e) {
         console.warn("Fallback past events:", e);
+      }
+
+      try {
+        const partnersRes = await axios.get(`${baseURL}/api/partners`);
+        if (Array.isArray(partnersRes.data)) {
+          setPartners(partnersRes.data);
+          try {
+            localStorage.setItem(CACHE_KEYS.PARTNERS, JSON.stringify(partnersRes.data));
+          } catch (err) {
+            console.warn("Unable to cache partners:", err);
+          }
+        }
+      } catch (e) {
+        console.warn("Fallback partners:", e);
       }
     };
 
@@ -562,6 +582,26 @@ export default function SampleLandingPage() {
     },
   ];
 
+  // Charitable initiatives supported by MWINTL
+  const charityPillars = [
+    {
+      icon: GraduationCap,
+      title: "EDUCATION",
+      description: "Expanding opportunities through learning and mentorship.",
+    },
+    {
+      icon: Users,
+      title: "COMMUNITY",
+      description: "Supporting initiatives that uplift and strengthen communities.",
+    },
+    {
+      icon: Sprout,
+      title: "CULTURE & HERITAGE",
+      description:
+        "Preserving and promoting diverse cultural traditions and the arts.",
+    },
+  ];
+
   // Gallery items for Section 5
   const defaultGalleryImages = [
     { img: runwayImg, title: "RUNWAY SERIES", subtitle: "Haute Couture" },
@@ -583,6 +623,11 @@ export default function SampleLandingPage() {
           ...item,
           link: "/past-events",
         }));
+
+  // Partner / Donation supporter logos (same source as Footer carousel)
+  const visiblePartners = partners.filter((brand) => brand?.image?.url);
+  const marqueePartners = [...visiblePartners, ...visiblePartners];
+  const partnerMarqueeDuration = `${Math.max(18, visiblePartners.length * 2.5)}s`;
 
   return (
     /* The page background is white (bg-white text-black), matching the real landing page! */
@@ -907,10 +952,112 @@ export default function SampleLandingPage() {
       </section>
 
       {/* =========================================================================
+          CHARITIES WE SUPPORT
+          Philanthropic pillars styled with the light ivory & gold landing theme.
+         ========================================================================= */}
+      <section className="w-full bg-white border-t border-b border-gray-200 py-14 lg:py-20">
+        <div className="w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12">
+          {/* Heading with ornamental lines matching Section 2 & Section 3 */}
+          <div className="text-center max-w-3xl mx-auto mb-10 lg:mb-12">
+            <div className="flex items-center justify-center gap-4 mb-4">
+              <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
+                CHARITIES WE SUPPORT
+              </h2>
+              <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
+            </div>
+            <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+              Through our productions and partnerships, MWINTL supports
+              charitable initiatives that advance education, community
+              empowerment, and cultural preservation.
+            </p>
+          </div>
+
+          {/* 3 Pillars with vertical gold dividers on desktop */}
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#d2ab59]/50">
+            {charityPillars.map((pillar, idx) => {
+              const Icon = pillar.icon;
+              return (
+                <div
+                  key={idx}
+                  className="group flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-5 py-6 md:py-2 md:px-8 first:pt-0 md:first:pl-0 last:pb-0 md:last:pr-0"
+                >
+                  <div className="w-16 h-16 shrink-0 rounded-full bg-[#fff8eb] border border-[#d2ab59]/60 flex items-center justify-center text-[#8C5D25] shadow-xs group-hover:border-[#C7913E] group-hover:shadow-[0_4px_16px_rgba(199,145,62,0.25)] group-hover:scale-105 transition-all duration-300">
+                    <Icon className="w-7 h-7 text-[#8C5D25]" strokeWidth={1.6} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-black group-hover:text-[#8C5D25] transition-colors mb-1.5">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-xs mx-auto sm:mx-0">
+                      {pillar.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          COMPANIES SUPPORTING OUR DONATIONS (LOGO CAROUSEL)
+          Uses the same dynamic /api/partners feed as the Footer carousel,
+          styled to match the light luxury theme of SampleLandingPage.
+         ========================================================================= */}
+      {visiblePartners.length > 0 && (
+        <section className="w-full bg-[#fafafa] border-b border-gray-200 py-12 lg:py-16">
+          <div className="w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 mb-8 text-center">
+            <div className="flex items-center justify-center gap-4 mb-3">
+              <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
+                COMPANIES SUPPORTING OUR CAUSE
+              </h2>
+              <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
+            </div>
+            <p className="text-xs sm:text-sm uppercase tracking-[0.2em] text-gray-500 max-w-2xl mx-auto">
+              Brands and organizations standing behind our charitable initiatives
+            </p>
+          </div>
+
+          <div className="relative w-full">
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 sm:w-24 bg-gradient-to-r from-[#fafafa] to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 sm:w-24 bg-gradient-to-l from-[#fafafa] to-transparent" />
+
+            <div className="marquee-wrapper py-2">
+              <div
+                className="marquee-track items-center"
+                style={{ "--marquee-duration": partnerMarqueeDuration }}
+              >
+                {marqueePartners.map((brand, i) => (
+                  <div
+                    key={`${brand._id || brand.name || "partner"}-${i}`}
+                    className="marquee-item flex items-center justify-center"
+                  >
+                    <img
+                      src={optimizeCloudinaryImage(brand.image?.url, {
+                        width: 320,
+                        height: 160,
+                        crop: "fit",
+                      })}
+                      alt={brand.name || "Partner logo"}
+                      className="h-20 object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
           SECTION 6: FINAL CALL TO ACTION
           Closing section styled as per the RSVP section in the landing page
          ========================================================================= */}
-      <section className="flex flex-col md:flex-row py-10 bg-white">
+      <section className="flex flex-col md:flex-row bg-white">
         {/* Left side */}
         <div className="md:w-1/2">
           <img
