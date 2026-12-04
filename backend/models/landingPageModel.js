@@ -15,6 +15,20 @@ const landingPageSchema = new mongoose.Schema(
                 publicId: { type: String, default: "" },
             },
         },
+        // Logos shown in the "CHARITIES WE SUPPORT" section of the landing page
+        charitiesSection: {
+            logos: {
+                type: [
+                    {
+                        url: { type: String, required: true },
+                        publicId: { type: String, default: "" },
+                        name: { type: String, default: "" },
+                        link: { type: String, default: "" },
+                    },
+                ],
+                default: [],
+            },
+        },
     },
     { timestamps: true }
 );

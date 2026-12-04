@@ -52,9 +52,11 @@ function AppContent() {
       {/* {!isScannerRoute && <ChatWidget />} */}
       <Routes>
         {/* Default route */}
-        <Route path="/" element={<LandingPage />} />
-        {/* Sample Landing Route based on reference design */}
+        {/* New landing page (default) */}
+        <Route path="/" element={<SampleLandingPage />} />
         <Route path="/sample-landing" element={<SampleLandingPage />} />
+        {/* Previous landing page, kept for reference */}
+        <Route path="/old-landing" element={<LandingPage />} />
         {/* Add more pages */}
         <Route path="/about" element={<About />} />
         <Route path="/production-team" element={<ProductionTeam />} />
