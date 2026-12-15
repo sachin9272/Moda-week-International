@@ -227,37 +227,49 @@ const ImageEditorModal = ({
                     <h3 className="text-xl font-semibold text-white">Edit Image</h3>
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={() => handleAspectChange(undefined)}
                             className={`px-3 py-1 rounded text-sm ${!aspectRatio ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                         >
                             Free
                         </button>
                         <button
+                            type="button"
                             onClick={() => handleAspectChange(21 / 9)}
                             className={`px-3 py-1 rounded text-sm ${aspectRatio === 21 / 9 ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                         >
                             21:9
                         </button>
                         <button
+                            type="button"
                             onClick={() => handleAspectChange(16 / 9)}
                             className={`px-3 py-1 rounded text-sm ${aspectRatio === 16 / 9 ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                         >
                             16:9
                         </button>
                         <button
+                            type="button"
                             onClick={() => handleAspectChange(4 / 3)}
                             className={`px-3 py-1 rounded text-sm ${aspectRatio === 4 / 3 ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                         >
                             4:3
                         </button>
                         <button
+                            type="button"
+                            onClick={() => handleAspectChange(3 / 4)}
+                            className={`px-3 py-1 rounded text-sm ${aspectRatio === 3 / 4 ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+                        >
+                            3:4
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => handleAspectChange(1)}
                             className={`px-3 py-1 rounded text-sm ${aspectRatio === 1 ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                         >
                             1:1
                         </button>
                     </div>
-                    <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+                    <button type="button" onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
                         <X size={24} />
                     </button>
                 </div>
@@ -299,12 +311,14 @@ const ImageEditorModal = ({
 
                 <div className="shrink-0 p-4 border-t border-gray-700 bg-gray-800 flex justify-end gap-3">
                     <button
+                        type="button"
                         onClick={onClose}
                         className="px-4 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors font-medium"
                     >
                         Cancel
                     </button>
                     <button
+                        type="button"
                         onClick={handleSave}
                         disabled={(!completedCrop && !crop) || isLoading || loadError}
                         className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 transition-colors font-medium shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"

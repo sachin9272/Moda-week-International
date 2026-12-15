@@ -339,7 +339,7 @@ export default function LandingPage() {
     const fetchUpcomingEvents = async () => {
       try {
         const response = await axios.get(
-          `${baseURL}/api/upcoming-events/all?status=live&showOnLandingPage=true&_t=${Date.now()}`,
+          `${baseURL}/api/upcoming-events/all?status=live&_t=${Date.now()}`,
           {
             headers: {
               "Cache-Control": "no-cache",

@@ -186,6 +186,7 @@ const CACHE_KEYS = {
   FEATURED: "mw_sample_landing_featured_productions",
   SLIDES: "mw_sample_landing_slides",
   CHARITY_LOGOS: "mw_sample_landing_charity_logos",
+  LANDING_CONTENT: "mw_sample_landing_page_content",
 };
 
 const getInitialStorage = (key, fallback) => {
@@ -200,6 +201,52 @@ const getInitialStorage = (key, fallback) => {
   }
   return fallback;
 };
+
+const getInitialObjectStorage = (key, fallback = null) => {
+  try {
+    const saved = typeof window !== "undefined" ? localStorage.getItem(key) : null;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+};
+
+const DEFAULT_OPPORTUNITY_IMAGES = {
+  designer1,
+  ourServiceImg,
+  addon1,
+  addon3,
+  eventRsvpImg,
+};
+
+const DIFFERENTIATOR_ICON_MAP = {
+  Globe,
+  Sparkles,
+  Handshake,
+  TrendingUp,
+  Users,
+  Award,
+};
+
+function LandingActionLink({ to, className, children }) {
+  const target = typeof to === "string" ? to.trim() : "";
+  if (/^https?:\/\//i.test(target)) {
+    return (
+      <a href={target} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={target || "/"} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 // Initial live event data so first paint renders live images immediately
 const LIVE_DEFAULT_UPCOMING = [
@@ -308,9 +355,12 @@ export default function SampleLandingPage() {
   );
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
 
-  // Charity logos managed from Admin Panel > Landing Page
+  // Charity logos and dynamic landing page content managed from Admin Panel > Landing Page
   const [charityLogos, setCharityLogos] = useState(() =>
     getInitialStorage(CACHE_KEYS.CHARITY_LOGOS, [])
+  );
+  const [landingContent, setLandingContent] = useState(() =>
+    getInitialObjectStorage(CACHE_KEYS.LANDING_CONTENT, null)
   );
 
   const [slides, setSlides] = useState(() =>
@@ -378,7 +428,7 @@ export default function SampleLandingPage() {
     const fetchAllData = async () => {
       try {
         const upRes = await axios.get(
-          `${baseURL}/api/upcoming-events/all?status=live&showOnLandingPage=true&_t=${Date.now()}`,
+          `${baseURL}/api/upcoming-events/all?status=live&_t=${Date.now()}`,
           {
             headers: {
               "Cache-Control": "no-cache",
@@ -421,9 +471,18 @@ export default function SampleLandingPage() {
       }
 
       try {
-        const landingRes = await axios.get(`${baseURL}/api/landing-page`);
-        const logos = Array.isArray(landingRes.data?.charitiesSection?.logos)
-          ? landingRes.data.charitiesSection.logos.filter((logo) => logo?.url)
+        const landingRes = await axios.get(`${baseURL}/api/landing-page?_t=${Date.now()}`);
+        const pageData = landingRes.data || null;
+        if (pageData) {
+          setLandingContent(pageData);
+          try {
+            localStorage.setItem(CACHE_KEYS.LANDING_CONTENT, JSON.stringify(pageData));
+          } catch (err) {
+            console.warn("Unable to cache landing page content:", err);
+          }
+        }
+        const logos = Array.isArray(pageData?.charitiesSection?.logos)
+          ? pageData.charitiesSection.logos.filter((logo) => logo?.url)
           : [];
         setCharityLogos(logos);
         try {
@@ -504,8 +563,27 @@ export default function SampleLandingPage() {
     (typeof currentEvent?.coverImage === "string" ? currentEvent.coverImage : null) ||
     nycSkylineReference;
 
+  // Calling All Designers Banner content
+  const callingBanner = {
+    title: landingContent?.callingBanner?.title ?? "Calling All Designers",
+    subtitle:
+      landingContent?.callingBanner?.subtitle ??
+      "Showcase your collections on a global stage.",
+    ctaText:
+      landingContent?.callingBanner?.ctaText ?? "Apply to Showcase Today",
+    ctaLink:
+      landingContent?.callingBanner?.ctaLink || "/service?tab=designer",
+  };
+
+  // What's Happening section labels
+  const whatsHappeningLabels = {
+    heading: landingContent?.whatsHappeningSection?.heading ?? "WHAT'S HAPPENING",
+    eyebrow: landingContent?.whatsHappeningSection?.eyebrow ?? "UPCOMING EVENT",
+    ctaText: landingContent?.whatsHappeningSection?.ctaText ?? "VIEW EVENT DETAILS",
+  };
+
   // Business Opportunities categories data
-  const businessCategories = [
+  const defaultBusinessCategories = [
     {
       id: "designers",
       title: "DESIGNERS",
@@ -548,8 +626,43 @@ export default function SampleLandingPage() {
     },
   ];
 
+  const businessSectionMeta = {
+    heading:
+      landingContent?.businessOpportunitiesSection?.heading ??
+      "EXPLORE BUSINESS OPPORTUNITIES",
+    subheading:
+      landingContent?.businessOpportunitiesSection?.subheading ??
+      "Clear pathways for each audience to collaborate, grow, and lead",
+  };
+
+  const businessCategories = landingContent?.businessOpportunitiesSection?.initialized
+    ? (landingContent.businessOpportunitiesSection.items || []).map((item, idx) => ({
+        id: item._id || item.key || `opportunity-${idx}`,
+        title: item.title || "",
+        description: item.description || "",
+        image:
+          item.image?.url ||
+          (item.useDefaultImage !== false && item.defaultImageKey
+            ? DEFAULT_OPPORTUNITY_IMAGES[item.defaultImageKey] || null
+            : null),
+        link: item.link || "/service",
+        badge: item.badge || "",
+      }))
+    : defaultBusinessCategories;
+
+  const businessGridClass =
+    businessCategories.length === 1
+      ? "grid grid-cols-1 max-w-sm mx-auto gap-4 lg:gap-5"
+      : businessCategories.length === 2
+      ? "grid grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto gap-4 lg:gap-5"
+      : businessCategories.length === 3
+      ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 lg:gap-5"
+      : businessCategories.length === 4
+      ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-5"
+      : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-5";
+
   // Why Moda Week differentiators
-  const differentiators = [
+  const defaultDifferentiators = [
     {
       icon: Globe,
       title: "INTERNATIONAL PLATFORM",
@@ -581,6 +694,53 @@ export default function SampleLandingPage() {
       description: "Unmatched international media, press, and digital visibility",
     },
   ];
+
+  const differentiators = landingContent?.differentiatorsSection?.initialized
+    ? (landingContent.differentiatorsSection.items || []).map((item) => ({
+        icon: DIFFERENTIATOR_ICON_MAP[item.icon] || Globe,
+        title: item.title || "",
+        description: item.description || "",
+      }))
+    : defaultDifferentiators;
+
+  const featuredProductionsLabels = {
+    eyebrow: landingContent?.featuredProductionsSection?.eyebrow ?? "GLOBAL RUNWAYS",
+    heading: landingContent?.featuredProductionsSection?.heading ?? "FEATURED PRODUCTIONS",
+    ctaText: landingContent?.featuredProductionsSection?.ctaText ?? "VIEW GALLERY",
+  };
+
+  const charitiesLabels = {
+    heading: landingContent?.charitiesSection?.heading ?? "CHARITIES WE SUPPORT",
+    description:
+      landingContent?.charitiesSection?.description ??
+      "Through our productions and partnerships, MWINTL supports charitable initiatives that advance education, community empowerment, and cultural preservation.",
+  };
+
+  const finalCta = {
+    eyebrow:
+      landingContent?.finalCtaSection?.eyebrow ??
+      "ELEVATE YOUR FASHION PRESENCE",
+    title:
+      landingContent?.finalCtaSection?.title ??
+      "BUILD YOUR BUSINESS\nWITH MWINTL",
+    description:
+      landingContent?.finalCtaSection?.description ??
+      "Join an international fashion platform creating opportunities, strategic connections, and global impact across premier commercial and cultural markets.",
+    primaryCtaText:
+      landingContent?.finalCtaSection?.primaryCtaText ?? "APPLY NOW",
+    primaryCtaLink:
+      landingContent?.finalCtaSection?.primaryCtaLink || "/registration",
+    secondaryCtaText:
+      landingContent?.finalCtaSection?.secondaryCtaText ??
+      "INQUIRE ABOUT PARTNERSHIPS",
+    secondaryCtaLink:
+      landingContent?.finalCtaSection?.secondaryCtaLink || "/contact",
+    image: landingContent?.finalCtaSection?.image?.url
+      ? landingContent.finalCtaSection.image.url
+      : landingContent?.finalCtaSection?.useDefaultImage === false
+      ? null
+      : runwayImg,
+  };
 
 
   // Gallery items for Section 5
@@ -622,19 +782,19 @@ export default function SampleLandingPage() {
         <div className="w-full flex flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8 lg:px-12 md:py-4.5">
           <div className="text-white">
             <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-[0.03em] md:text-2xl">
-              Calling All Designers
+              {callingBanner.title}
             </h2>
             <p className="mt-1 text-xs sm:text-sm tracking-[0.06em] text-white/90 md:text-base">
-              Showcase your collections on a global stage.
+              {callingBanner.subtitle}
             </p>
           </div>
 
-          <Link
-            to="/service?tab=designer"
+          <LandingActionLink
+            to={callingBanner.ctaLink}
             className="inline-flex w-full items-center justify-center border border-[#d2ab59] bg-white px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.16em] text-[#8C5D25] shadow-[0_6px_14px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#fff8eb] md:w-auto md:min-w-[260px] md:px-7"
           >
-            Apply to Showcase Today
-          </Link>
+            {callingBanner.ctaText}
+          </LandingActionLink>
         </div>
       </section>
 
@@ -649,7 +809,7 @@ export default function SampleLandingPage() {
           <div className="flex items-center justify-center gap-4">
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
-              WHAT&apos;S HAPPENING
+              {whatsHappeningLabels.heading}
             </h2>
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
           </div>
@@ -668,7 +828,7 @@ export default function SampleLandingPage() {
                     <span className="w-6 sm:w-7 h-[2px] bg-[#C7913E]" />
                     <span className="w-2.5 h-2.5 rounded-full bg-[#8C5D25] shadow-[0_0_8px_rgba(199,145,62,0.6)]" />
                     <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-[#8C5D25]">
-                      UPCOMING EVENT
+                      {whatsHappeningLabels.eyebrow}
                     </span>
                   </div>
 
@@ -725,7 +885,7 @@ export default function SampleLandingPage() {
                   to={eventLink}
                   className="grad-bg text-white font-bold text-xs sm:text-sm uppercase tracking-[0.18em] px-8 py-4 shadow-[0_4px_14px_rgba(140,93,37,0.25)] hover:shadow-[0_6px_20px_rgba(140,93,37,0.35)] hover:-translate-y-0.5 transition-all duration-300 inline-flex items-center gap-2 group w-fit"
                 >
-                  <span>VIEW EVENT DETAILS</span>
+                  <span>{whatsHappeningLabels.ctaText}</span>
                   <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 transition-transform group-hover:translate-x-1" />
                 </Link>
               </div>
@@ -768,57 +928,65 @@ export default function SampleLandingPage() {
           <div className="flex items-center justify-center gap-4 mb-3">
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
-              EXPLORE BUSINESS OPPORTUNITIES
+              {businessSectionMeta.heading}
             </h2>
             <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
           </div>
-          <p className="text-center text-xs sm:text-sm uppercase tracking-[0.2em] text-gray-500 mb-12">
-            Clear pathways for each audience to collaborate, grow, and lead
-          </p>
+          {businessSectionMeta.subheading && (
+            <p className="text-center text-xs sm:text-sm uppercase tracking-[0.2em] text-gray-500 mb-12">
+              {businessSectionMeta.subheading}
+            </p>
+          )}
 
-          {/* 5 Category Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-5">
-            {businessCategories.map((cat) => (
-              <div
-                key={cat.id}
-                className="group flex flex-col h-full bg-white border border-gray-200 hover:border-[#C7913E] transition-all duration-300 rounded-sm overflow-hidden shadow-sm hover:shadow-[0_12px_28px_rgba(199,145,62,0.18)] hover:-translate-y-1"
-              >
-                {/* Image */}
-                <div className="relative aspect-[3/4] overflow-hidden bg-black">
-                  <img
-                    src={cat.image}
-                    alt={cat.title}
-                    className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-110"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-75" />
-                  <span className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-white/95 border border-[#d2ab59]/60 text-[9px] font-bold uppercase tracking-[0.16em] text-[#8C5D25] rounded-xs shadow-xs">
-                    {cat.badge}
-                  </span>
-                </div>
-
-                {/* Content */}
-                <div className="p-5 flex flex-col flex-1 justify-between bg-white">
-                  <div>
-                    <h3 className="text-lg font-bold uppercase tracking-wider text-black mb-2 group-hover:text-[#8C5D25] transition-colors">
-                      {cat.title}
-                    </h3>
-                    <p className="text-xs text-gray-600 leading-relaxed mb-5">
-                      {cat.description}
-                    </p>
+          {/* Category Cards */}
+          {businessCategories.length > 0 && (
+            <div className={businessGridClass}>
+              {businessCategories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="group flex flex-col h-full bg-white border border-gray-200 hover:border-[#C7913E] transition-all duration-300 rounded-sm overflow-hidden shadow-sm hover:shadow-[0_12px_28px_rgba(199,145,62,0.18)] hover:-translate-y-1"
+                >
+                  {/* Image */}
+                  <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#1b1710] via-[#111] to-black">
+                    {cat.image && (
+                      <img
+                        src={cat.image}
+                        alt={cat.title}
+                        className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-110"
+                        loading="lazy"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-75" />
+                    {cat.badge && (
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-white/95 border border-[#d2ab59]/60 text-[9px] font-bold uppercase tracking-[0.16em] text-[#8C5D25] rounded-xs shadow-xs">
+                        {cat.badge}
+                      </span>
+                    )}
                   </div>
 
-                  <Link
-                    to={cat.link}
-                    className="inline-flex items-center text-xs font-bold uppercase tracking-[0.16em] text-[#8C5D25] hover:text-[#C7913E] transition-colors group/link pt-2.5 border-t border-gray-100"
-                  >
-                    LEARN MORE
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover/link:translate-x-1" />
-                  </Link>
+                  {/* Content */}
+                  <div className="p-5 flex flex-col flex-1 justify-between bg-white">
+                    <div>
+                      <h3 className="text-lg font-bold uppercase tracking-wider text-black mb-2 group-hover:text-[#8C5D25] transition-colors">
+                        {cat.title}
+                      </h3>
+                      <p className="text-xs text-gray-600 leading-relaxed mb-5">
+                        {cat.description}
+                      </p>
+                    </div>
+
+                    <LandingActionLink
+                      to={cat.link}
+                      className="inline-flex items-center text-xs font-bold uppercase tracking-[0.16em] text-[#8C5D25] hover:text-[#C7913E] transition-colors group/link pt-2.5 border-t border-gray-100"
+                    >
+                      LEARN MORE
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover/link:translate-x-1" />
+                    </LandingActionLink>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -826,6 +994,7 @@ export default function SampleLandingPage() {
           SECTION 4: FEATURES STRIP
           Horizontal features strip with clean icons on white background.
          ========================================================================= */}
+      {differentiators.length > 0 && (
       <section className="w-full bg-white border-b border-gray-200 pt-6 pb-12 lg:pt-8 lg:pb-16">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           {/* 6 Horizontal Differentiator Items */}
@@ -857,6 +1026,7 @@ export default function SampleLandingPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           SECTION 5: FEATURED PRODUCTIONS
@@ -870,11 +1040,11 @@ export default function SampleLandingPage() {
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-2 h-2 rounded-full bg-[#C7913E]" />
                 <span className="text-xs uppercase tracking-[0.2em] text-[#8C5D25] font-bold">
-                  GLOBAL RUNWAYS
+                  {featuredProductionsLabels.eyebrow}
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-black uppercase">
-                FEATURED PRODUCTIONS
+                {featuredProductionsLabels.heading}
               </h2>
             </div>
 
@@ -883,7 +1053,7 @@ export default function SampleLandingPage() {
                 to="/past-events"
                 className="inline-flex items-center gap-2 border border-[#8C5D25] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#8C5D25] hover:bg-[#fff8eb] shadow-xs transition-all duration-300"
               >
-                VIEW GALLERY
+                {featuredProductionsLabels.ctaText}
                 <ArrowRight className="w-3.5 h-3.5 text-[#8C5D25]" />
               </Link>
             </div>
@@ -938,14 +1108,12 @@ export default function SampleLandingPage() {
             <div className="flex items-center justify-center gap-4 mb-4">
               <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-r from-transparent to-[#C7913E]" />
               <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-l from-[#8C5D25] to-[#C7913E] bg-clip-text text-transparent uppercase text-center">
-                CHARITIES WE SUPPORT
+                {charitiesLabels.heading}
               </h2>
               <span className="h-[1px] w-10 sm:w-20 bg-gradient-to-l from-transparent to-[#C7913E]" />
             </div>
             <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-              Through our productions and partnerships, MWINTL supports
-              charitable initiatives that advance education, community
-              empowerment, and cultural preservation.
+              {charitiesLabels.description}
             </p>
           </div>
 
@@ -1002,51 +1170,55 @@ export default function SampleLandingPage() {
          ========================================================================= */}
       <section className="flex flex-col md:flex-row bg-white">
         {/* Left side */}
-        <div className="md:w-1/2">
-          <img
-            src={runwayImg}
-            alt="Build Your Business with MWINTL"
-            className="w-full h-full min-h-[400px] object-cover object-top"
-          />
-        </div>
+        {finalCta.image && (
+          <div className="md:w-1/2">
+            <img
+              src={finalCta.image}
+              alt="Build Your Business with MWINTL"
+              className="w-full h-full min-h-[400px] object-cover object-top"
+            />
+          </div>
+        )}
 
         {/* Right side */}
-        <div className="md:w-1/2 py-12 md:py-20 grad-bg text-white">
+        <div className={`${finalCta.image ? "md:w-1/2" : "w-full"} py-12 md:py-20 grad-bg text-white`}>
           <div className="flex items-center justify-center h-full px-6 sm:px-10 md:px-12">
             <div className="text-center md:text-left">
-              <span className="text-xs uppercase tracking-[0.25em] text-white/90 font-bold block mb-3">
-                ELEVATE YOUR FASHION PRESENCE
-              </span>
+              {finalCta.eyebrow && (
+                <span className="text-xs uppercase tracking-[0.25em] text-white/90 font-bold block mb-3">
+                  {finalCta.eyebrow}
+                </span>
+              )}
 
-              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 leading-tight uppercase">
-                BUILD YOUR BUSINESS
-                <br />
-                WITH MWINTL
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 leading-tight uppercase whitespace-pre-line">
+                {finalCta.title}
               </h2>
 
-              <p className="mb-8 text-sm sm:text-base text-white/90 leading-relaxed max-w-xl">
-                Join an international fashion platform creating opportunities,
-                strategic connections, and global impact across premier
-                commercial and cultural markets.
+              <p className="mb-8 text-sm sm:text-base text-white/90 leading-relaxed max-w-xl whitespace-pre-line">
+                {finalCta.description}
               </p>
 
               {/* Conversion Buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                <Link
-                  to="/registration"
-                  className="bg-white text-black px-8 py-3.5 rounded hover:bg-gray-100 transition-colors font-semibold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2"
-                >
-                  <span>APPLY NOW</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {finalCta.primaryCtaText && (
+                  <LandingActionLink
+                    to={finalCta.primaryCtaLink}
+                    className="bg-white text-black px-8 py-3.5 rounded hover:bg-gray-100 transition-colors font-semibold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2"
+                  >
+                    <span>{finalCta.primaryCtaText}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </LandingActionLink>
+                )}
 
-                <Link
-                  to="/contact"
-                  className="border-2 border-white text-white px-8 py-3.5 rounded hover:bg-white hover:text-black transition-colors font-semibold text-xs sm:text-sm tracking-wider inline-flex items-center justify-center gap-2"
-                >
-                  <span>INQUIRE ABOUT PARTNERSHIPS</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {finalCta.secondaryCtaText && (
+                  <LandingActionLink
+                    to={finalCta.secondaryCtaLink}
+                    className="border-2 border-white text-white px-8 py-3.5 rounded hover:bg-white hover:text-black transition-colors font-semibold text-xs sm:text-sm tracking-wider inline-flex items-center justify-center gap-2"
+                  >
+                    <span>{finalCta.secondaryCtaText}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </LandingActionLink>
+                )}
               </div>
             </div>
           </div>
