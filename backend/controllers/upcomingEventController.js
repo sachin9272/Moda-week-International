@@ -1,4 +1,5 @@
 import UpcomingEvent from '../models/upcomingEventModel.js';
+import Event from '../models/eventModel.js';
 import { deleteS3Asset } from '../utils/s3Helper.js';
 import slugify from 'slugify';
 import { isEventPast } from '../utils/eventDateHelper.js';
@@ -12,13 +13,43 @@ const generateUpcomingEventSlug = (title = '') =>
         { lower: true, strict: true }
     ).replace(/-/g, '');
 
+const getSharedEventAssetPublicIds = async () => {
+    const shared = new Set();
+    try {
+        const events = await Event.find(
+            {},
+            {
+                'thumbnail.publicId': 1,
+                'descriptionSection.image.publicId': 1,
+                'videoSection.publicId': 1,
+                'collections.images.publicId': 1,
+                'collections.designerImage.publicId': 1
+            }
+        ).lean();
+        events.forEach((ev) => {
+            if (ev?.thumbnail?.publicId) shared.add(ev.thumbnail.publicId);
+            if (ev?.descriptionSection?.image?.publicId) shared.add(ev.descriptionSection.image.publicId);
+            if (ev?.videoSection?.publicId) shared.add(ev.videoSection.publicId);
+            (ev?.collections || []).forEach((col) => {
+                if (col?.designerImage?.publicId) shared.add(col.designerImage.publicId);
+                (col?.images || []).forEach((img) => {
+                    if (img?.publicId) shared.add(img.publicId);
+                });
+            });
+        });
+    } catch (e) {
+        console.error("Error checking shared Event assets:", e);
+    }
+    return shared;
+};
+
 const syncUpcomingEventSlug = async (event) => {
-    if (!event?.title) {
+    if (!event?.title || event.slug) {
         return event;
     }
 
     const expectedSlug = generateUpcomingEventSlug(event.title);
-    if (expectedSlug && event.slug !== expectedSlug) {
+    if (expectedSlug) {
         event.slug = expectedSlug;
         await event.save();
     }
@@ -449,40 +480,46 @@ export const updateUpcomingEvent = async (req, res) => {
         // If we want to allow removing the image without replacing, we'd need a flag or empty value logic. 
         // For now, assume if not sent, keep existing.
 
-        if (req.body.collections) {
+        if (req.body.collections !== undefined) {
             let incomingCollections = [];
             try {
-                incomingCollections = JSON.parse(req.body.collections);
+                const parsedCollections = JSON.parse(req.body.collections);
+                if (!Array.isArray(parsedCollections)) {
+                    return res.status(400).json({ message: "Invalid collections format: expected an array" });
+                }
+                incomingCollections = parsedCollections;
             } catch (e) {
                 console.error("Error parsing collections JSON:", e);
+                return res.status(400).json({ message: "Invalid collections JSON; aborting update to prevent data loss" });
             }
 
             const keptImageUrls = new Set();
             incomingCollections.forEach(col => {
-                if (col.images) {
+                if (Array.isArray(col?.images)) {
                     col.images.forEach(img => {
-                        if (typeof img === 'string') keptImageUrls.add(img);
-                        else if (img.url) keptImageUrls.add(img.url);
+                        const url = typeof img === 'string' ? img : img?.url;
+                        if (url && typeof url === 'string') keptImageUrls.add(url);
                     });
                 }
-                if (col.designerImage) {
-                    if (typeof col.designerImage === 'string') keptImageUrls.add(col.designerImage);
-                    else if (col.designerImage.url) keptImageUrls.add(col.designerImage.url);
+                if (col?.designerImage) {
+                    const diUrl = typeof col.designerImage === 'string' ? col.designerImage : col.designerImage?.url;
+                    if (diUrl && typeof diUrl === 'string') keptImageUrls.add(diUrl);
                 }
             });
 
-            // Cleanup removed assets
+            // Cleanup removed assets (skip any S3 asset still referenced by a past Event)
+            const sharedEventAssetIds = await getSharedEventAssetPublicIds();
             if (event.collections) {
                 for (const col of event.collections) {
                     if (col.images) {
                         for (const img of col.images) {
-                            if (img && img.url && !keptImageUrls.has(img.url) && img.publicId) {
+                            if (img && img.url && !keptImageUrls.has(img.url) && img.publicId && !sharedEventAssetIds.has(img.publicId)) {
                                 await deleteS3Asset(img.publicId, 'image');
                             }
                         }
                     }
                     if (col.designerImage && col.designerImage.publicId) {
-                        if (!keptImageUrls.has(col.designerImage.url)) {
+                        if (!keptImageUrls.has(col.designerImage.url) && !sharedEventAssetIds.has(col.designerImage.publicId)) {
                             await deleteS3Asset(col.designerImage.publicId, 'image');
                         }
                     }
@@ -513,9 +550,10 @@ export const updateUpcomingEvent = async (req, res) => {
                 }
 
                 const existingImagesObjects = [];
-                if (normalizedCol.images) {
+                if (Array.isArray(normalizedCol.images)) {
                     normalizedCol.images.forEach(imgData => {
-                        const urlStr = typeof imgData === 'string' ? imgData : imgData.url;
+                        const urlStr = typeof imgData === 'string' ? imgData : imgData?.url;
+                        if (!urlStr || typeof urlStr !== 'string') return;
                         let found = null;
                         if (event.collections) {
                             event.collections.forEach(oldCol => {
@@ -529,7 +567,7 @@ export const updateUpcomingEvent = async (req, res) => {
                             });
                         }
                         if (found) existingImagesObjects.push(found);
-                        else if (typeof imgData !== 'string') existingImagesObjects.push(imgData);
+                        else existingImagesObjects.push(typeof imgData === 'object' && imgData.url ? imgData : { url: urlStr });
                     });
                 }
 
@@ -545,7 +583,9 @@ export const updateUpcomingEvent = async (req, res) => {
 
         if (title !== undefined) {
             event.title = title;
-            event.slug = generateUpcomingEventSlug(title);
+            if (!event.slug) {
+                event.slug = generateUpcomingEventSlug(title);
+            }
         }
         if (eventName !== undefined) event.eventName = eventName.trim();
         if (eventDate !== undefined) event.eventDate = eventDate;
@@ -581,30 +621,37 @@ export const deleteUpcomingEvent = async (req, res) => {
             return res.status(404).json({ message: "Upcoming event not found" });
         }
 
+        const sharedEventAssetIds = await getSharedEventAssetPublicIds();
+        const safeDeleteShared = async (publicId, type = 'image') => {
+            if (publicId && !sharedEventAssetIds.has(publicId)) {
+                await deleteS3Asset(publicId, type);
+            }
+        };
+
         if (event.coverImage && event.coverImage.publicId) {
-            await deleteS3Asset(event.coverImage.publicId, 'image');
+            await safeDeleteShared(event.coverImage.publicId, 'image');
         }
         if (event.ticketBannerImage && event.ticketBannerImage.publicId) {
-            await deleteS3Asset(event.ticketBannerImage.publicId, 'image');
+            await safeDeleteShared(event.ticketBannerImage.publicId, 'image');
         }
 
         if (event.descriptionSection && event.descriptionSection.image && event.descriptionSection.image.publicId) {
-            await deleteS3Asset(event.descriptionSection.image.publicId, 'image');
+            await safeDeleteShared(event.descriptionSection.image.publicId, 'image');
         }
 
         if (event.videoSection && event.videoSection.publicId) {
-            await deleteS3Asset(event.videoSection.publicId, 'video');
+            await safeDeleteShared(event.videoSection.publicId, 'video');
         }
 
         if (event.partners) {
             for (const p of event.partners) {
-                 if (p.publicId) await deleteS3Asset(p.publicId, 'image');
+                 if (p.publicId) await safeDeleteShared(p.publicId, 'image');
             }
         }
 
         if (event.ticketTypes) {
             for (const t of event.ticketTypes) {
-                 if (t.image && t.image.publicId) await deleteS3Asset(t.image.publicId, 'image');
+                 if (t.image && t.image.publicId) await safeDeleteShared(t.image.publicId, 'image');
             }
         }
 
@@ -612,11 +659,11 @@ export const deleteUpcomingEvent = async (req, res) => {
             for (const col of event.collections) {
                 if (col.images) {
                     for (const img of col.images) {
-                        if (img && img.publicId) await deleteS3Asset(img.publicId, 'image');
+                        if (img && img.publicId) await safeDeleteShared(img.publicId, 'image');
                     }
                 }
                 if (col.designerImage && col.designerImage.publicId) {
-                    await deleteS3Asset(col.designerImage.publicId, 'image');
+                    await safeDeleteShared(col.designerImage.publicId, 'image');
                 }
             }
         }

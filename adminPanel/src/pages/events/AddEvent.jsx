@@ -574,7 +574,7 @@ const AddEvent = () => {
             return;
         }
 
-        if (currentCollection.title && currentCollection.images.length > 0) {
+        if (currentCollection.title && (currentCollection.images.length > 0 || currentCollection.designerImage || currentCollection.description?.trim())) {
             setFormData(prev => {
                 const newCollections = [...prev.collections];
                 if (editingIndex !== null) {
@@ -603,7 +603,7 @@ const AddEvent = () => {
             if (designerImgInput) designerImgInput.value = '';
 
         } else {
-            toast.error("Collection must have a title and at least one image.");
+            toast.error("Collection must have a title and at least an image or description.");
         }
     };
 
@@ -753,13 +753,36 @@ const AddEvent = () => {
             data.append('videoSectionFile', formData.videoSection.file);
         }
 
-        const collectionsMeta = formData.collections.map(col => {
+        let finalCollections = [...formData.collections];
+        if (currentCollection.title?.trim() && (currentCollection.images.length > 0 || currentCollection.designerImage || currentCollection.description?.trim())) {
+            if (currentCollection.day === 'custom' && !currentCollection.dayLabel?.trim()) {
+                toast.error("Please enter a custom day name.");
+                setLoading(false);
+                return;
+            }
+            if (editingIndex !== null && finalCollections[editingIndex]) {
+                finalCollections[editingIndex] = {
+                    ...currentCollection,
+                    id: currentCollection.id || `col-${Date.now()}`
+                };
+            } else {
+                finalCollections.push({
+                    ...currentCollection,
+                    id: currentCollection.id || `col-${Date.now()}`
+                });
+            }
+        }
+
+        const collectionsMeta = finalCollections.map(col => {
             const meta = {
                 title: col.title,
                 subtitle: col.subtitle,
                 description: col.description,
                 designerId: col.designerId, // Include ID
                 layout: col.layout,
+                designerImage: typeof col.designerImage === 'string'
+                    ? col.designerImage
+                    : (col.designerImage?.url || undefined),
                 gridAspectRatio: col.gridAspectRatio,
                 dayLabel: col.day === 'custom' ? (col.dayLabel || '').trim() : ''
             };
@@ -770,10 +793,15 @@ const AddEvent = () => {
         });
         data.append('collections', JSON.stringify(collectionsMeta));
 
-        formData.collections.forEach((col, index) => {
-            col.images.forEach((file) => {
-                data.append(`collectionImages_${index}`, file);
+        finalCollections.forEach((col, index) => {
+            (col.images || []).forEach((file) => {
+                if (file instanceof File || (file && typeof file !== 'string' && !file.url)) {
+                    data.append(`collectionImages_${index}`, file);
+                }
             });
+            if (col.designerImage instanceof File || (col.designerImage && typeof col.designerImage !== 'string' && !col.designerImage.url)) {
+                data.append(`collectionDesignerImage_${index}`, col.designerImage);
+            }
         });
 
         // Add Tickets Data

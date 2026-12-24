@@ -946,8 +946,12 @@ const EditUpcomingEvent = () => {
             const normalizedCollection = normalizeCollection(col);
             const payload = {
                 ...normalizedCollection,
-                images: normalizedCollection.images.filter(img => !(img instanceof File)),
-                designerImage: typeof normalizedCollection.designerImage === 'string' ? normalizedCollection.designerImage : null
+                images: (normalizedCollection.images || [])
+                    .map(img => (typeof img === 'string' ? img : (img instanceof File ? null : img?.url)))
+                    .filter(url => url && typeof url === 'string'),
+                designerImage: typeof normalizedCollection.designerImage === 'string'
+                    ? normalizedCollection.designerImage
+                    : (normalizedCollection.designerImage?.url || null)
             };
 
             if (!payload.day) {

@@ -187,6 +187,10 @@ const EventDetail = () => {
     });
 
     useEffect(() => {
+        setActiveDay('');
+    }, [slug]);
+
+    useEffect(() => {
         if (event) {
             const collections = event.collections || [];
             
@@ -325,8 +329,9 @@ const EventDetail = () => {
         const images = collection.images.map((img) => img?.url || img);
         const designerImageUrl = collection.designerImage?.url || collection.designerImage;
         const hasCollectionImages = images.length > 0;
+        const hasDescription = Boolean(collection.description && collection.description.trim());
         const shouldRenderAsDesignerProfile =
-            (layout === 'carousel') || (images.length === 0 && designerImageUrl);
+            (layout === 'carousel') || (images.length === 0 && (designerImageUrl || hasDescription));
 
         if (layout === 'masonry') {
             return (

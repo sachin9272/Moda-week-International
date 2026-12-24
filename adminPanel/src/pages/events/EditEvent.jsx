@@ -487,17 +487,27 @@ const EditEvent = () => {
     const handleDragEnd = (event) => {
         const { active, over } = event;
 
-        if (active.id !== over.id) {
-            setFormData((prev) => {
-                const oldIndex = prev.collections.findIndex((c, i) => (c.id || `col-${i}`) === active.id);
-                const newIndex = prev.collections.findIndex((c, i) => (c.id || `col-${i}`) === over.id);
+        if (!over || active.id === over.id) return;
 
-                return {
-                    ...prev,
-                    collections: arrayMove(prev.collections, oldIndex, newIndex),
-                };
-            });
+        const oldIndex = formData.collections.findIndex((c, i) => (c.id || `col-${i}`) === active.id);
+        const newIndex = formData.collections.findIndex((c, i) => (c.id || `col-${i}`) === over.id);
+
+        if (oldIndex === -1 || newIndex === -1) return;
+
+        if (editingIndex !== null) {
+            if (editingIndex === oldIndex) {
+                setEditingIndex(newIndex);
+            } else if (oldIndex < editingIndex && newIndex >= editingIndex) {
+                setEditingIndex(editingIndex - 1);
+            } else if (oldIndex > editingIndex && newIndex <= editingIndex) {
+                setEditingIndex(editingIndex + 1);
+            }
         }
+
+        setFormData((prev) => ({
+            ...prev,
+            collections: arrayMove(prev.collections, oldIndex, newIndex),
+        }));
     };
 
     const handleImageDragEnd = (event) => {
@@ -683,7 +693,7 @@ const EditEvent = () => {
             return;
         }
 
-        if (currentCollection.title && currentCollection.images.length > 0) {
+        if (currentCollection.title && (currentCollection.images.length > 0 || currentCollection.designerImage || currentCollection.description?.trim())) {
             if (editingIndex !== null) {
                 // Update existing
                 setFormData(prev => {
@@ -713,7 +723,7 @@ const EditEvent = () => {
             const diInput = document.getElementById('designerImageInput');
             if (diInput) diInput.value = '';
         } else {
-            toast.error("Collection must have a title and at least one image.");
+            toast.error("Collection must have a title and at least an image or description.");
         }
     };
 
@@ -733,6 +743,8 @@ const EditEvent = () => {
     const removeCollection = (index) => {
         if (editingIndex === index) {
             cancelEditCollection();
+        } else if (editingIndex !== null && index < editingIndex) {
+            setEditingIndex(prev => prev - 1);
         }
         setFormData(prev => ({
             ...prev,
@@ -812,20 +824,42 @@ const EditEvent = () => {
 
 
 
-        // Handle collections
-        // For existing collections with URLs, we need to pass them back.
-        // For new images in new collections, they are files.
-        const collectionsMeta = formData.collections.map(col => {
+        // Handle collections (auto-include unsaved collection draft on submit so edits aren't silently dropped)
+        let finalCollections = [...formData.collections];
+        if (currentCollection.title?.trim() && (currentCollection.images.length > 0 || currentCollection.designerImage || currentCollection.description?.trim())) {
+            if (currentCollection.day === 'custom' && !currentCollection.dayLabel?.trim()) {
+                toast.error("Please enter a custom day name.");
+                setLoading(false);
+                return;
+            }
+            if (editingIndex !== null && finalCollections[editingIndex]) {
+                finalCollections[editingIndex] = {
+                    ...currentCollection,
+                    id: currentCollection.id || `col-${Date.now()}`
+                };
+            } else {
+                finalCollections.push({
+                    ...currentCollection,
+                    id: currentCollection.id || `col-${Date.now()}`
+                });
+            }
+        }
+
+        const collectionsMeta = finalCollections.map(col => {
             const meta = {
                 title: col.title,
                 subtitle: col.subtitle,
                 description: col.description,
                 designerId: col.designerId, // Include ID
                 layout: col.layout,
-                designerImage: typeof col.designerImage === 'string' ? col.designerImage : undefined,
+                designerImage: typeof col.designerImage === 'string'
+                    ? col.designerImage
+                    : (col.designerImage?.url || undefined),
                 gridAspectRatio: col.gridAspectRatio,
                 dayLabel: col.day === 'custom' ? (col.dayLabel || '').trim() : '',
-                images: col.images.filter(img => typeof img === 'string') // Only pass existing URLs in metadata
+                images: (col.images || [])
+                    .map(img => (typeof img === 'string' ? img : (img instanceof File ? null : img?.url)))
+                    .filter(url => url && typeof url === 'string') // Only pass existing URLs in metadata
             };
             if (col.day) {
                 meta.day = col.day; // Only include Day if selected (optional field)
@@ -834,13 +868,13 @@ const EditEvent = () => {
         });
         data.append('collections', JSON.stringify(collectionsMeta));
 
-        formData.collections.forEach((col, index) => {
-            col.images.forEach((file) => {
-                if (typeof file !== 'string') {
+        finalCollections.forEach((col, index) => {
+            (col.images || []).forEach((file) => {
+                if (file instanceof File || (file && typeof file !== 'string' && !file.url)) {
                     data.append(`collectionImages_${index}`, file);
                 }
             });
-            if (col.designerImage && typeof col.designerImage !== 'string') {
+            if (col.designerImage instanceof File || (col.designerImage && typeof col.designerImage !== 'string' && !col.designerImage.url)) {
                 data.append(`collectionDesignerImage_${index}`, col.designerImage);
             }
         });
@@ -1406,11 +1440,7 @@ const EditEvent = () => {
                                     e.preventDefault();
                                     setIsDragging(false);
                                     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                                        const newFiles = Array.from(e.dataTransfer.files);
-                                        setCurrentCollection(prev => ({
-                                            ...prev,
-                                            images: [...prev.images, ...newFiles]
-                                        }));
+                                        handleCollectionImages({ target: { files: e.dataTransfer.files, value: '' } });
                                     }
                                 }}
                             >

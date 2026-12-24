@@ -4,6 +4,38 @@ import { deleteS3Asset } from '../utils/s3Helper.js';
 import slugify from 'slugify';
 import { parseEventEndDate } from '../utils/eventDateHelper.js';
 
+const getSharedUpcomingAssetPublicIds = async () => {
+    const shared = new Set();
+    try {
+        const upcomingDocs = await UpcomingEvent.find(
+            {},
+            {
+                'coverImage.publicId': 1,
+                'ticketBannerImage.publicId': 1,
+                'descriptionSection.image.publicId': 1,
+                'videoSection.publicId': 1,
+                'collections.images.publicId': 1,
+                'collections.designerImage.publicId': 1
+            }
+        ).lean();
+        upcomingDocs.forEach(doc => {
+            if (doc?.coverImage?.publicId) shared.add(doc.coverImage.publicId);
+            if (doc?.ticketBannerImage?.publicId) shared.add(doc.ticketBannerImage.publicId);
+            if (doc?.descriptionSection?.image?.publicId) shared.add(doc.descriptionSection.image.publicId);
+            if (doc?.videoSection?.publicId) shared.add(doc.videoSection.publicId);
+            (doc.collections || []).forEach(uCol => {
+                if (uCol?.designerImage?.publicId) shared.add(uCol.designerImage.publicId);
+                (uCol?.images || []).forEach(uImg => {
+                    if (uImg?.publicId) shared.add(uImg.publicId);
+                });
+            });
+        });
+    } catch (e) {
+        console.error("Error checking shared UpcomingEvent assets:", e);
+    }
+    return shared;
+};
+
 const normalizeCollectionDay = (collection = {}) => {
     const normalizedDay = collection.day === 'custom'
         ? 'custom'
@@ -90,7 +122,14 @@ export const createEvent = async (req, res) => {
             const newImages = colFiles.map(f => ({ url: f.location, publicId: f.key }));
 
             const designerImageFile = files.find(f => f.fieldname === `collectionDesignerImage_${index}`);
-            const designerImage = designerImageFile ? { url: designerImageFile.location, publicId: designerImageFile.key } : null;
+            let designerImage = null;
+            if (designerImageFile) {
+                designerImage = { url: designerImageFile.location, publicId: designerImageFile.key };
+            } else if (typeof col.designerImage === 'string' && col.designerImage) {
+                designerImage = { url: col.designerImage };
+            } else if (col.designerImage && col.designerImage.url) {
+                designerImage = { url: col.designerImage.url, publicId: col.designerImage.publicId };
+            }
 
             return {
                 ...normalizeCollectionDay(col),
@@ -248,24 +287,34 @@ export const updateEvent = async (req, res) => {
         };
 
         // 1. Identify kept images to avoid deletion
+        const hasCollectionsField = req.body.collections !== undefined;
         const keptImageUrls = new Set();
 
         let incomingCollections = [];
-        if (req.body.collections) {
+        if (hasCollectionsField) {
             try {
-                incomingCollections = JSON.parse(req.body.collections);
-                // Collect all kept URLs
+                const parsedCollections = JSON.parse(req.body.collections);
+                if (!Array.isArray(parsedCollections)) {
+                    return res.status(400).json({ message: "Invalid collections format: expected an array" });
+                }
+                incomingCollections = parsedCollections;
+                // Collect all kept URLs (support both string URLs and { url } objects)
                 incomingCollections.forEach(c => {
-                    if (c.images) c.images.forEach(imgUrl => {
-                        if (typeof imgUrl === 'string') keptImageUrls.add(imgUrl);
-                    });
+                    if (c && Array.isArray(c.images)) {
+                        c.images.forEach(imgEntry => {
+                            const url = typeof imgEntry === 'string' ? imgEntry : imgEntry?.url;
+                            if (url && typeof url === 'string') keptImageUrls.add(url);
+                        });
+                    }
                     // Also check for kept designerImage
-                    if (c.designerImage && typeof c.designerImage === 'string') {
-                        keptImageUrls.add(c.designerImage);
+                    if (c && c.designerImage) {
+                        const diUrl = typeof c.designerImage === 'string' ? c.designerImage : c.designerImage?.url;
+                        if (diUrl && typeof diUrl === 'string') keptImageUrls.add(diUrl);
                     }
                 });
             } catch (e) {
                 console.error("Error parsing collections JSON:", e);
+                return res.status(400).json({ message: "Invalid collections JSON; aborting update to prevent data loss" });
             }
         }
 
@@ -308,99 +357,118 @@ export const updateEvent = async (req, res) => {
 
 
 
-        // 4. Handle Collections (Delete removed images)
-        if (event.collections) {
-            for (const col of event.collections) {
-                if (!col) continue;
-                // Delete removed collection images
-                if (col.images) {
-                    for (const img of col.images) {
-                        if (img && img.url && !keptImageUrls.has(img.url) && img.publicId) {
-                            await deleteS3Asset(img.publicId, 'image');
+        // 4. Handle Collections (only modify when collections field was provided)
+        if (hasCollectionsField) {
+            // Collect publicIds still referenced by UpcomingEvent documents so we never delete shared S3 assets
+            const upcomingAssetPublicIds = await getSharedUpcomingAssetPublicIds();
+
+            if (event.collections) {
+                for (const col of event.collections) {
+                    if (!col) continue;
+                    // Delete removed collection images (skip assets shared with UpcomingEvent)
+                    if (col.images) {
+                        for (const img of col.images) {
+                            if (img && img.url && !keptImageUrls.has(img.url) && img.publicId && !upcomingAssetPublicIds.has(img.publicId)) {
+                                await deleteS3Asset(img.publicId, 'image');
+                            }
+                        }
+                    }
+                    // Delete removed designerImage (skip assets shared with UpcomingEvent)
+                    if (col.designerImage && col.designerImage.publicId) {
+                        const diUrl = col.designerImage.url;
+                        if (diUrl && !keptImageUrls.has(diUrl) && !upcomingAssetPublicIds.has(col.designerImage.publicId)) {
+                            await deleteS3Asset(col.designerImage.publicId, 'image');
                         }
                     }
                 }
-                // Delete removed designerImage
-                if (col.designerImage && col.designerImage.publicId) {
-                    const diUrl = col.designerImage.url;
-                    if (diUrl && !keptImageUrls.has(diUrl)) {
-                        await deleteS3Asset(col.designerImage.publicId, 'image');
-                    }
-                }
-            }
-        }
-
-        // Reconstruct Collections
-        const newCollections = incomingCollections.map((col, index) => {
-            const colFiles = files.filter(f => f.fieldname === `collectionImages_${index}`);
-            const newImagesParts = colFiles.map(f => ({ url: f.location, publicId: f.key }));
-
-            // Handle Designer Image
-            const designerImageFile = files.find(f => f.fieldname === `collectionDesignerImage_${index}`);
-            let designerImage = null;
-
-            if (designerImageFile) {
-                // New file uploaded
-                designerImage = { url: designerImageFile.location, publicId: designerImageFile.key };
-            } else {
-                // Check if kept
-                if (col.designerImage && typeof col.designerImage === 'string') {
-                    // Find matching old designer image
-                    let foundDI = null;
-                    if (event.collections) {
-                        event.collections.forEach(oldCol => {
-                            if (!oldCol) return;
-                            const safeDI = getSafeImage(oldCol.designerImage);
-                            if (safeDI && safeDI.url === col.designerImage) {
-                                foundDI = safeDI;
-                            }
-                        });
-                    }
-                    designerImage = foundDI;
-                } else if (col.designerImage && col.designerImage.url) {
-                    designerImage = col.designerImage;
-                }
             }
 
-            // Existing images
-            const existingImagesObjects = [];
-            if (col.images) {
-                col.images.forEach(urlStr => {
-                    let found = null;
-                    if (event.collections) {
-                        event.collections.forEach(oldCol => {
-                            if (!oldCol || !oldCol.images) return;
-                            const match = oldCol.images.find(oldImg => {
-                                const safeImg = getSafeImage(oldImg);
-                                return safeImg && safeImg.url === urlStr;
+            // Reconstruct Collections
+            const newCollections = incomingCollections.map((col, index) => {
+                const colFiles = files.filter(f => f.fieldname === `collectionImages_${index}`);
+                const newImagesParts = colFiles.map(f => ({ url: f.location, publicId: f.key }));
+
+                // Handle Designer Image
+                const designerImageFile = files.find(f => f.fieldname === `collectionDesignerImage_${index}`);
+                let designerImage = null;
+
+                if (designerImageFile) {
+                    // New file uploaded
+                    designerImage = { url: designerImageFile.location, publicId: designerImageFile.key };
+                } else {
+                    const diUrl = typeof col.designerImage === 'string'
+                        ? col.designerImage
+                        : (col.designerImage?.url || null);
+
+                    if (diUrl && typeof diUrl === 'string') {
+                        // Find matching old designer image to preserve publicId
+                        let foundDI = null;
+                        if (event.collections) {
+                            event.collections.forEach(oldCol => {
+                                if (!oldCol) return;
+                                const safeDI = getSafeImage(oldCol.designerImage);
+                                if (safeDI && safeDI.url === diUrl) {
+                                    foundDI = safeDI;
+                                }
                             });
-                            if (match) {
-                                found = getSafeImage(match);
-                            }
-                        });
+                        }
+                        // Preserve URL even if it came from a fallback source (e.g. UpcomingEvent or FashionDesigner)
+                        designerImage = foundDI || (typeof col.designerImage === 'object' && col.designerImage.url
+                            ? { url: col.designerImage.url, publicId: col.designerImage.publicId }
+                            : { url: diUrl });
                     }
-                    if (found) {
-                        existingImagesObjects.push(found);
-                    }
-                });
-            }
+                }
 
-            const normalizedDay = normalizeCollectionDay(col);
-            return {
-                title: col.title,
-                subtitle: col.subtitle,
-                description: col.description,
-                designerId: col.designerId,
-                layout: col.layout,
-                designerImage,
-                gridAspectRatio: col.gridAspectRatio || 'portrait',
-                day: normalizedDay.day,
-                dayLabel: normalizedDay.dayLabel,
-                images: [...existingImagesObjects, ...newImagesParts]
-            };
-        });
+                // Existing images
+                const existingImagesObjects = [];
+                if (Array.isArray(col.images)) {
+                    col.images.forEach(imgEntry => {
+                        const urlStr = typeof imgEntry === 'string' ? imgEntry : imgEntry?.url;
+                        if (!urlStr || typeof urlStr !== 'string') return;
 
-        event.collections = newCollections;
+                        let found = null;
+                        if (event.collections) {
+                            event.collections.forEach(oldCol => {
+                                if (!oldCol || !oldCol.images) return;
+                                const match = oldCol.images.find(oldImg => {
+                                    const safeImg = getSafeImage(oldImg);
+                                    return safeImg && safeImg.url === urlStr;
+                                });
+                                if (match) {
+                                    found = getSafeImage(match);
+                                }
+                            });
+                        }
+                        if (found) {
+                            existingImagesObjects.push(found);
+                        } else {
+                            // Preserve valid URL even if not previously stored in event.collections
+                            existingImagesObjects.push(
+                                typeof imgEntry === 'object' && imgEntry.url
+                                    ? { url: imgEntry.url, publicId: imgEntry.publicId }
+                                    : { url: urlStr }
+                            );
+                        }
+                    });
+                }
+
+                const normalizedDay = normalizeCollectionDay(col);
+                return {
+                    title: col.title,
+                    subtitle: col.subtitle,
+                    description: col.description,
+                    designerId: col.designerId,
+                    layout: col.layout,
+                    designerImage,
+                    gridAspectRatio: col.gridAspectRatio || 'portrait',
+                    day: normalizedDay.day,
+                    dayLabel: normalizedDay.dayLabel,
+                    images: [...existingImagesObjects, ...newImagesParts]
+                };
+            });
+
+            event.collections = newCollections;
+        }
 
 
 
@@ -618,7 +686,9 @@ export const updateEvent = async (req, res) => {
         if (city) event.city = city;
         if (eventName) {
             event.eventName = eventName;
-            event.slug = slugify(eventName, { lower: true, strict: true });
+            if (!event.slug) {
+                event.slug = slugify(eventName, { lower: true, strict: true });
+            }
         }
         if (date) event.date = date;
         if (eventType) event.eventType = eventType;
@@ -674,30 +744,37 @@ export const deleteEvent = async (req, res) => {
             return res.status(404).json({ message: "Event not found" });
         }
 
-        // Delete all assets
-        if (event.thumbnail?.publicId) await deleteS3Asset(event.thumbnail.publicId, 'image');
+        // Delete all assets (skip any S3 asset still referenced by an UpcomingEvent)
+        const upcomingAssetPublicIds = await getSharedUpcomingAssetPublicIds();
+        const safeDeleteShared = async (publicId, type = 'image') => {
+            if (publicId && !upcomingAssetPublicIds.has(publicId)) {
+                await deleteS3Asset(publicId, type);
+            }
+        };
+
+        if (event.thumbnail?.publicId) await safeDeleteShared(event.thumbnail.publicId, 'image');
 
 
-        if (event.bottomSection?.image?.publicId) await deleteS3Asset(event.bottomSection.image.publicId, 'image');
-        if (event.descriptionSection?.image?.publicId) await deleteS3Asset(event.descriptionSection.image.publicId, 'image');
-        if (event.videoSection?.publicId) await deleteS3Asset(event.videoSection.publicId, 'video');
+        if (event.bottomSection?.image?.publicId) await safeDeleteShared(event.bottomSection.image.publicId, 'image');
+        if (event.descriptionSection?.image?.publicId) await safeDeleteShared(event.descriptionSection.image.publicId, 'image');
+        if (event.videoSection?.publicId) await safeDeleteShared(event.videoSection.publicId, 'video');
 
         if (event.collections) {
             for (const col of event.collections) {
                 if (col.images) {
                     for (const img of col.images) {
-                        if (img.publicId) await deleteS3Asset(img.publicId, 'image');
+                        if (img.publicId) await safeDeleteShared(img.publicId, 'image');
                     }
                 }
                 if (col.designerImage?.publicId) {
-                    await deleteS3Asset(col.designerImage.publicId, 'image');
+                    await safeDeleteShared(col.designerImage.publicId, 'image');
                 }
             }
         }
 
         if (event.tickets) {
             for (const ticket of event.tickets) {
-                if (ticket.image?.publicId) await deleteS3Asset(ticket.image.publicId, 'image');
+                if (ticket.image?.publicId) await safeDeleteShared(ticket.image.publicId, 'image');
             }
         }
 
@@ -814,8 +891,13 @@ export const getEventById = async (req, res) => {
             };
         }
 
-        // If event matches an UpcomingEvent by slug, enrich missing/empty fields without touching database
-        const matchingUp = await UpcomingEvent.findOne({ slug: eventObj.slug }).populate('collections.designerId');
+        // If event matches an UpcomingEvent by slug (exact or hyphen-insensitive), enrich missing/empty fields without touching database
+        let matchingUp = await UpcomingEvent.findOne({ slug: eventObj.slug }).populate('collections.designerId');
+        if (!matchingUp && eventObj.slug) {
+            const normalizedSlug = eventObj.slug.toLowerCase().replace(/-/g, '');
+            const allUpcoming = await UpcomingEvent.find({ slug: { $exists: true, $ne: '' } }).populate('collections.designerId');
+            matchingUp = allUpcoming.find(u => u.slug?.toLowerCase().replace(/-/g, '') === normalizedSlug) || null;
+        }
         if (matchingUp) {
             const upObj = matchingUp.toObject();
             if (!eventObj.description && upObj.description) eventObj.description = upObj.description;
